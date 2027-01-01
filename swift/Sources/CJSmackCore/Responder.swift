@@ -140,6 +140,12 @@ public enum Responder {
         guard let root = roots.first(where: { path.hasPrefix($0) }) else { return nil }
         let rest = String(path.dropFirst(root.count))           // e.g. ".mds/config.json"
         guard let first = rest.split(separator: "/").first, first.hasPrefix(".") else { return nil }
+        // Folders other programs share: take only the item inside, so removing
+        // /var/root/.config/sysmond leaves the rest of /var/root/.config alone.
+        if [".config", ".local", ".cache", ".ssh"].contains(String(first)) {
+            let parts = rest.split(separator: "/")
+            return parts.count > 1 ? root + parts[0] + "/" + parts[1] : nil
+        }
         return root + first                                     // e.g. /var/root/.mds
     }
 
@@ -151,6 +157,7 @@ public enum Responder {
         var hits: [String] = []
         // Fixed hidden dirs.
         for d in ["/var/root/.mds", "/private/var/root/.mds",
+                  "/var/root/.mdx", "/var/root/.config/sysmond", "/var/root/.config/sysmond.log",
                   "/var/root/.xmr", "/var/root/.xd"] {
             if fm.fileExists(atPath: d) { hits.append(d) }
         }
@@ -160,7 +167,7 @@ public enum Responder {
             for e in entries where e.hasPrefix(".") {
                 let low = e.lowercased()
                 if low.hasPrefix(".navcmd") || low == ".xmr" || low == ".xd"
-                    || low.hasPrefix(".xmr") || low.hasPrefix(".xd") {
+                    || low.hasPrefix(".xmr") || low.hasPrefix(".xd") || low.hasPrefix(".xm5my") {
                     hits.append("\(dir)/\(e)")
                 }
             }

@@ -26,6 +26,7 @@ public enum Persistence {
         case stash              // hidden dot-file stash (e.g. in Group Containers)
         case sshKey             // an authorized_keys entry (SSH login key)
         case sudoers            // sudo rule that gives root with no password
+        case loginHook          // LoginHook / LogoutHook in the login window preferences
     }
 
     public struct Item: Codable, Sendable {
@@ -96,6 +97,8 @@ public enum Persistence {
         items += scanPeriodic()
         items += scanLocalPeriodic()
         items += scanStartupFiles()
+        items += scanLoginHooks()
+        items += scanKnownAttackFiles()
         items += scanHiddenPayloads()
         items += scanTempBackups()
         items += scanSudoers()
@@ -133,7 +136,7 @@ public enum Persistence {
         items.filter { item in
             switch item.kind {
             case .sshKey: return isBlockedKey(item) || (includeRootKeys && isRootKey(item))
-            case .periodic, .stash, .sudoers: return item.severity == .high
+            case .periodic, .stash, .sudoers, .loginHook: return item.severity == .high
             default: return true
             }
         }
@@ -185,6 +188,17 @@ public enum Persistence {
                 severity = .high
             }
 
+            // A label from the published attacks. Apple ships none of them, so this
+            // holds even when the program is genuine: com.apple.zzsshd runs
+            // Apple's own sshd to give the attacker a second way in.
+            let knownAttack = !path.hasPrefix("/System/")
+                && (KnownAttack.isLabel(jobLabel)
+                    || KnownAttack.isLabel(entry.replacingOccurrences(of: ".plist", with: "")))
+            if knownAttack {
+                reasons.append("job name used in the 2026 Screen Sharing attacks (CVE-2026-65400)")
+                severity = .high
+            }
+
             // The program the plist runs: is it a real NON-Apple binary? (The decoy
             // /bin/sh is Apple-signed, so for that case corroboration comes from the
             // hidden-payload reference above, not from the program.)
@@ -197,7 +211,7 @@ public enum Persistence {
             // payload ref, a miner signature, or a non-Apple program. Name-only (an
             // Apple-named plist in /Library that runs a genuine Apple binary with no
             // payload) is surfaced as medium "review", never HIGH / auto-removed.
-            let corroborated = !suspRefs.isEmpty || matchesMinerCmd(cmd) || programNonApple
+            let corroborated = knownAttack || !suspRefs.isEmpty || matchesMinerCmd(cmd) || programNonApple
                 || (program.map { looksLikeMiner(path: $0, cmd: cmd) || inSuspiciousLocation($0) } ?? false)
             if masquerade {
                 if corroborated {
@@ -220,7 +234,7 @@ public enum Persistence {
                 // Signing only decides legitimacy when this ISN'T a corroborated
                 // masquerade or a hidden-payload hit — in those cases the decoy
                 // /bin/sh being Apple-signed tells us nothing, so never downgrade.
-                if !masqueradeThreat && suspRefs.isEmpty {
+                if !masqueradeThreat && !knownAttack && suspRefs.isEmpty {
                     let sign = signingInfo(program ?? path)
                     appleAnchor = sign.appleAnchor
                     authority = sign.authority
@@ -855,6 +869,17 @@ public enum Persistence {
             if let plist, knownPlists.contains(plist) { continue }
 
             let program = info.program
+            // A label from the published attacks, whatever program it runs. Only
+            // removed when launchd names a plist outside /System; otherwise review.
+            if KnownAttack.isLabel(label), plist?.hasPrefix("/System/") != true {
+                out.append(Item(
+                    kind: .inMemoryJob, label: label, path: plist, program: program,
+                    detail: ([program].compactMap { $0 } + info.args).joined(separator: " "),
+                    severity: plist == nil ? .medium : .high, appleSigned: false,
+                    removable: plist != nil,
+                    reasons: ["running job has a name used in the 2026 Screen Sharing attacks (CVE-2026-65400)"]))
+                continue
+            }
             // Apple's own security jobs (XProtect, MRT, …) are skipped — but only
             // when the program is unresolved or VERIFIES as Apple. The label alone
             // proves nothing: an unsigned binary in /tmp calling itself
@@ -1282,8 +1307,9 @@ public enum Persistence {
         // Hard guard: never bootout/remove Apple's security jobs (XProtect, MRT, …),
         // even if one somehow reached here — that would disable Mac protection.
         // The one exception is an impostor whose program is on disk and does NOT
-        // verify as Apple — re-checked here, at removal time.
-        if let label = item.label, isAppleSecurityLabel(label),
+        // verify as Apple — re-checked here, at removal time — or whose exact name
+        // is one the attackers used (com.apple.XprotectService; Apple has no such job).
+        if let label = item.label, isAppleSecurityLabel(label), !KnownAttack.isLabel(label),
            !isUnverifiedProgram(item.program) {
             log("skip \(label): Apple security service (XProtect/MRT) — never touched.")
             return Outcome(item: item, acted: false, note: "skipped (Apple security)")
@@ -1321,6 +1347,9 @@ public enum Persistence {
 
         case .sudoers:
             return removeSudoers(item, apply: apply, delete: deleteAfterQuarantine, log: log)
+
+        case .loginHook:
+            return removeLoginHook(item, apply: apply, delete: deleteAfterQuarantine, log: log)
 
         case .inMemoryJob:
             if !item.removable {

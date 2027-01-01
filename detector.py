@@ -45,7 +45,18 @@ MINER_CMDLINE_HINTS = [
     "stratum+tcp", "stratum+ssl", "--coin", "--algo", "randomx",
     "cryptonight", "-o pool", "--donate-level", "pool.minexmr",
     "xmrpool", "nanopool", "--rig-id", "--worker",
+    # 2026 Screen Sharing attacks (sources: swift/Sources/CJSmackCore/KnownAttack.swift)
+    "c3pool", "/var/root/.mds", "/var/root/.mdx", "mdx_stores", "/.config/sysmond",
+    "/var/tmp/.navcmd", "/var/tmp/.xm5my", "update-helper/1.0", "185.182.9.153",
+    "thomson-cartoons-researcher-nested",
+    "46lerxknrvhb", "4auz9xnsffcp",      # start of the two published wallets
 ]
+
+# Servers in those attacks. Addresses get reused, so this list will age.
+ATTACK_SERVERS = {
+    "185.182.9.153": "server that delivered the 2026 Screen Sharing malware",
+    "57.129.119.218": "C3Pool mining server seen in the 2026 Screen Sharing attacks",
+}
 
 # Ports commonly used by mining pools (Stratum and friends).
 MINING_PORTS = {
@@ -57,7 +68,7 @@ MINING_PORTS = {
 POOL_HOST_HINTS = [
     "minexmr", "nanopool", "supportxmr", "hashvault", "moneroocean",
     "pool.", "xmrpool", "miningpool", "f2pool", "nicehash", "ethermine",
-    "2miners", "herominers",
+    "2miners", "herominers", "c3pool",
 ]
 
 
@@ -119,6 +130,12 @@ def scan_processes(cpu_threshold: float) -> list[Finding]:
             reasons.append(f"command line contains mining hint '{cmd_hit}'")
             severity = "high"
 
+        # The real one runs as /usr/libexec/airportd, never under this bare name.
+        if low.split()[0] == "com.apple.airportd":
+            reasons.append("uses the fake name 'com.apple.airportd', as the 2026 "
+                           "Screen Sharing miners do")
+            severity = "high"
+
         if cpu >= cpu_threshold:
             reasons.append(f"using {cpu:.0f}% CPU (>= {cpu_threshold:.0f}% threshold)")
             # CPU alone is only suspicious, not proof.
@@ -175,6 +192,10 @@ def scan_network() -> list[Finding]:
 
             if port in MINING_PORTS:
                 reasons.append(f"connected to mining-pool port {port}")
+                severity = "high"
+
+            if host in ATTACK_SERVERS:
+                reasons.append(f"connected to a known {ATTACK_SERVERS[host]}")
                 severity = "high"
 
             low_host = host.lower()

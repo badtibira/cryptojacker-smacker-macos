@@ -21,7 +21,7 @@ Two front-ends share one core library (`CJSmackCore`):
 ```
 swift/
   Package.swift              CJSmackCore + cjsmack (CLI) + CJSmackApp (SwiftUI app)
-  Sources/CJSmackCore/       Models, Scanner, Responder, Isolator, Reporter, Persistence
+  Sources/CJSmackCore/       Models, Scanner, Responder, Isolator, Reporter, Persistence, KnownAttack
   Sources/cjsmack/main.swift CLI dispatch
   Sources/CJSmackApp/        SwiftUI app (runs directly from Package.swift)
   deploy-fleet.sh            SSH push/scan/pull helper for many hosts

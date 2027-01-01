@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.6.4 — 2027-01-01
+Adds names published for the 2026 macOS Screen Sharing attacks (CVE-2026-65400).
+Sources are listed in KnownAttack.swift.
+- Launch jobs: 14 names the attackers used are HIGH, even when the job runs a genuine
+  Apple program. com.apple.zzsshd runs Apple's own sshd as a second way in, and
+  was only medium (and never removed) before.
+- New check: login hooks, which run as root at login. HIGH if one starts a hidden file
+  or miner, otherwise medium. Removal takes out that one setting and keeps the
+  rest of the login window preferences.
+- Files: /var/root/.mdx, /var/root/.config/sysmond, /var/root/xmrig and the implant names
+  in /usr/local/libexec (a validly signed file there is only listed for review).
+- Scan: both published wallets, C3Pool, the fake "update-helper" name, and two server
+  addresses. Addresses get reused, so a match there can be out of date.
+- detector.py also spots the fake "com.apple.airportd" process and this malware's hidden
+  folders. Before, it could rate that miner only by its CPU use.
+- Fixed: cleaning up /var/root/.config/sysmond would have quarantined all of
+  /var/root/.config. Only the miner's files are taken now.
+- Tested on Linux with planted samples and stand-ins for macOS commands. Not built
+  or run on a Mac yet. The app window code is unchanged since 1.6.3.
+
 ## 1.6.3 — 2026-12-22
 Build script only; the app and CLI are the same as 1.6.2.
 - make-app.sh works from a folder with a space in its name, such as

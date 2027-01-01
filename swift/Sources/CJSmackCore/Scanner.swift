@@ -285,6 +285,10 @@ public enum Scanner {
                 severity = .high
             }
             let lowHost = host.lowercased()
+            if let what = Signatures.attackServers[host] {
+                reasons.append("connected to a known \(what)")
+                severity = .high
+            }
             if let hit = Signatures.poolHostHints.first(where: { lowHost.contains($0) }) {
                 reasons.append("remote host matches pool pattern '\(hit)'")
                 severity = .high

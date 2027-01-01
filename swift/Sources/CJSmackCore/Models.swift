@@ -3,7 +3,7 @@ import Foundation
 /// Toolkit version, shown in the app's Activity log and by `cjsmack version`, so
 /// a stale build on a Mac is obvious at a glance. Keep in step with ../VERSION.
 public enum ToolVersion {
-    public static let string = "1.6.3"
+    public static let string = "1.6.4"
 }
 
 /// Severity of an indicator. High = name/cmdline/pool-port match; medium = CPU only.
@@ -105,6 +105,20 @@ public enum Signatures {
         "stratum+tcp", "stratum+ssl", "--coin", "--algo", "randomx",
         "cryptonight", "--donate-level", "--rig-id", "--worker", "xmrpool",
         "pool.minexmr",
+    ] + attackHints
+
+    /// From the 2026 Screen Sharing attacks; sources are in KnownAttack.swift.
+    /// "mds_stores" is left out because macOS has a program with that name.
+    static let attackHints = [
+        "c3pool", "mdx_stores", "/.config/sysmond", "update-helper/1.0", "185.182.9.153",
+        "thomson-cartoons-researcher-nested",
+        "46lerxknrvhb", "4auz9xnsffcp",      // start of the two published wallets
+    ]
+
+    /// Servers in those attacks. Addresses get reused, so this list will age.
+    static let attackServers = [
+        "185.182.9.153": "server that delivered the 2026 Screen Sharing malware",
+        "57.129.119.218": "C3Pool mining server seen in the 2026 Screen Sharing attacks",
     ]
 
     /// Ports commonly used by mining pools.
